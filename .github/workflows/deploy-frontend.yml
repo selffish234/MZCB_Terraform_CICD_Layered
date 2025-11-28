@@ -1,0 +1,41 @@
+name: Frontend Deploy (Prod)
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "apps/frontend/**"
+
+env:
+  AWS_REGION: eu-west-1
+  S3_BUCKET: www.selffish234.cloud
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      - name: Build
+        run: |
+          cd apps/frontend
+          npm ci --legacy-peer-deps
+          npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.selffish234.cloud
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to S3
+        run: aws s3 sync apps/frontend/out s3://${{ env.S3_BUCKET }} --delete
+
+      - name: Invalidate CloudFront
+        run: |
+          DIST_ID=$(aws cloudfront list-distributions --query "DistributionList.Items[?Aliases.Items!=null] | [?contains(Aliases.Items, '${{ env.S3_BUCKET }}')].Id | [0]" --output text)
+          if [ "$DIST_ID" != "None" ]; then aws cloudfront create-invalidation --distribution-id $DIST_ID --paths "/*"; fi

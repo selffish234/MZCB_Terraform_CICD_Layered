@@ -1,0 +1,11 @@
+.DS_Store
+.terraform/
+*.tfstate
+*.tfstate.backup
+.env
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/

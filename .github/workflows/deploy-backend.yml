@@ -1,0 +1,35 @@
+name: Backend Deploy (Prod)
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "apps/backend/**"
+
+env:
+  AWS_REGION: eu-west-1
+  ECR_REPO_NAME: joon-prod-repo
+  ECS_SERVICE: joon-prod-service
+  ECS_CLUSTER: joon-prod-cluster
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      
+      - name: Build and Push
+        run: |
+          cd apps/backend
+          docker build -t ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPO_NAME }}:${{ github.sha }} .
+          docker push ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPO_NAME }}:${{ github.sha }}
+      
+      - name: Deploy to ECS
+        run: aws ecs update-service --cluster ${{ env.ECS_CLUSTER }} --service ${{ env.ECS_SERVICE }} --force-new-deployment

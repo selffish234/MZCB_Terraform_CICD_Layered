@@ -1,0 +1,44 @@
+name: Infra Deploy (Prod)
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "terraform/environments/prod/**"
+      - "terraform/modules/**"
+
+env:
+  AWS_REGION: eu-west-1
+
+jobs:
+  # 1. 네트워크 계층
+  infra-network:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: terraform init
+        working-directory: terraform/environments/prod/1-network
+      - run: terraform apply -auto-approve
+        working-directory: terraform/environments/prod/1-network
+
+  # 2. 서비스 계층 (네트워크 완료 후 실행)
+  infra-services:
+    needs: infra-network
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: terraform init
+        working-directory: terraform/environments/prod/2-services
+      - run: terraform apply -auto-approve
+        working-directory: terraform/environments/prod/2-services
