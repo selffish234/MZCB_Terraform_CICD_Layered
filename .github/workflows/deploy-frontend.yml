@@ -1,5 +1,11 @@
 name: Frontend Deploy (Prod)
 on:
+  # 1. 백엔드 배포가 끝나면 실행 (순서 보장)
+  workflow_run:
+    workflows: ["Backend Deploy (Prod)"]
+    types:
+      - completed
+  # 2. 또는 프론트엔드 코드만 수정했을 때 실행
   push:
     branches: ["main"]
     paths:
@@ -11,6 +17,8 @@ env:
 
 jobs:
   deploy:
+    # 앞 단계(Backend)가 성공했거나, 직접 Push한 경우에만 실행
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
