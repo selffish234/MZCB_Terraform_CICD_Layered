@@ -25,3 +25,4 @@ output "public_subnets" {
 output "private_subnets" {
   value = module.network.private_subnet_ids
 }
+# Trigger CI/CD
